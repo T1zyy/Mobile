@@ -4,8 +4,12 @@ final class TaskCell: UITableViewCell {
 
     private let titleLabel = UILabel()
     private let detailsLabel = UILabel()
+    private let dueDateLabel = UILabel()
     private let priorityStack = UIStackView()
     private let flagLabel = UILabel()
+    private let doneButton = UIButton(type: .system)
+
+    var onToggleDone: (() -> Void)?
 
     override init(style: UITableViewCell.CellStyle,
                   reuseIdentifier: String?) {
@@ -27,17 +31,28 @@ final class TaskCell: UITableViewCell {
         detailsLabel.textColor = .secondaryLabel
         detailsLabel.numberOfLines = 2
 
+        dueDateLabel.font = .preferredFont(forTextStyle: .caption1)
+        dueDateLabel.textColor = .secondaryLabel
+
         priorityStack.axis = .horizontal
         priorityStack.spacing = 4
 
         flagLabel.text = "❗️"
         flagLabel.isHidden = true
 
-        let vertical = UIStackView(arrangedSubviews: [titleLabel, detailsLabel, priorityStack])
+        doneButton.tintColor = .systemGreen
+        doneButton.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
+
+        let vertical = UIStackView(arrangedSubviews: [titleLabel, detailsLabel, dueDateLabel, priorityStack])
         vertical.axis = .vertical
         vertical.spacing = 4
 
-        let horizontal = UIStackView(arrangedSubviews: [vertical, flagLabel])
+        let trailing = UIStackView(arrangedSubviews: [flagLabel, doneButton])
+        trailing.axis = .horizontal
+        trailing.spacing = 8
+        trailing.alignment = .center
+
+        let horizontal = UIStackView(arrangedSubviews: [vertical, trailing])
         horizontal.axis = .horizontal
         horizontal.spacing = 8
         horizontal.alignment = .center
@@ -53,11 +68,38 @@ final class TaskCell: UITableViewCell {
         ])
     }
 
-    func configure(with task: Task) {
-        titleLabel.text = task.title
-        detailsLabel.text = task.details
+    @objc private func doneTapped() {
+        onToggleDone?()
+    }
 
-        // цветные точки для приоритета
+    func configure(with task: Task) {
+        if task.isDone {
+            let attributed = NSAttributedString(
+                string: task.title,
+                attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue]
+            )
+            titleLabel.attributedText = attributed
+        } else {
+            titleLabel.attributedText = nil
+            titleLabel.text = task.title
+        }
+
+        if let details = task.details, !details.isEmpty {
+            detailsLabel.text = details
+            detailsLabel.isHidden = false
+        } else {
+            detailsLabel.text = nil
+            detailsLabel.isHidden = true
+        }
+
+        if let date = task.dueDate {
+            dueDateLabel.text = Self.dateFormatter.string(from: date)
+            dueDateLabel.isHidden = false
+        } else {
+            dueDateLabel.text = nil
+            dueDateLabel.isHidden = true
+        }
+
         priorityStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
         for i in 1...3 {
@@ -79,5 +121,16 @@ final class TaskCell: UITableViewCell {
         }
 
         flagLabel.isHidden = !task.isFlagged
+        doneButton.setImage(
+            UIImage(systemName: task.isDone ? "checkmark.circle.fill" : "checkmark.circle"),
+            for: .normal
+        )
     }
+
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return formatter
+    }()
 }

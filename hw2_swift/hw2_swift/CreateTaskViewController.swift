@@ -8,6 +8,8 @@ final class CreateTaskViewController: UIViewController {
     private let detailsField = UITextField()
     private let priorityControl = UISegmentedControl(items: ["1", "2", "3"])
     private let flagSwitch = UISwitch()
+    private let dueDateSwitch = UISwitch()
+    private let dueDatePicker = UIDatePicker()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -32,6 +34,9 @@ final class CreateTaskViewController: UIViewController {
         detailsField.borderStyle = .roundedRect
 
         priorityControl.selectedSegmentIndex = 1
+        dueDatePicker.datePickerMode = .dateAndTime
+        dueDatePicker.preferredDatePickerStyle = .wheels
+        dueDatePicker.isHidden = true
 
         let flagLabel = UILabel()
         flagLabel.text = "Флаг ❗️"
@@ -41,11 +46,22 @@ final class CreateTaskViewController: UIViewController {
         flagRow.alignment = .center
         flagRow.distribution = .equalSpacing
 
+        let dueDateLabel = UILabel()
+        dueDateLabel.text = "Дата завершения"
+        let dueDateRow = UIStackView(arrangedSubviews: [dueDateLabel, dueDateSwitch])
+        dueDateRow.axis = .horizontal
+        dueDateRow.alignment = .center
+        dueDateRow.distribution = .equalSpacing
+
+        dueDateSwitch.addTarget(self, action: #selector(dueDateSwitchChanged), for: .valueChanged)
+
         let stack = UIStackView(arrangedSubviews: [
             titleField,
             detailsField,
             priorityControl,
-            flagRow
+            flagRow,
+            dueDateRow,
+            dueDatePicker
         ])
         stack.axis = .vertical
         stack.spacing = 16
@@ -58,6 +74,10 @@ final class CreateTaskViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16)
         ])
+    }
+
+    @objc private func dueDateSwitchChanged() {
+        dueDatePicker.isHidden = !dueDateSwitch.isOn
     }
 
     @objc private func saveTapped() {
@@ -76,13 +96,16 @@ final class CreateTaskViewController: UIViewController {
 
         let trimmedDetails = detailsField.text?.trimmingCharacters(in: .whitespacesAndNewlines)
         let priority = priorityControl.selectedSegmentIndex + 1
+        let dueDate = dueDateSwitch.isOn ? dueDatePicker.date : nil
 
         let task = Task(
+            id: UUID(),
             title: trimmedTitle,
             details: (trimmedDetails?.isEmpty == true) ? nil : trimmedDetails,
             priority: priority,
             isFlagged: flagSwitch.isOn,
-            dueDate: nil
+            dueDate: dueDate,
+            isDone: false
         )
 
         onSave?(task)

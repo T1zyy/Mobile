@@ -6,9 +6,19 @@ final class TasksListViewController: UIViewController {
 
     private var tasks: [Task] = [] {
         didSet {
-            tasks.sort { $0.priority > $1.priority }
+            tasks.sort {
+                if $0.priority != $1.priority {
+                    return $0.priority > $1.priority
+                }
+                if $0.isDone != $1.isDone {
+                    return $0.isDone == false
+                }
+                return $0.title < $1.title
+            }
         }
     }
+
+    private let priorities = [3, 2, 1]
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -64,7 +74,26 @@ extension TasksListViewController: UITableViewDataSource {
         } else {
             tableView.backgroundView = nil
         }
-        return tasks.count
+        let priority = priorities[section]
+        return tasks.filter { $0.priority == priority }.count
+    }
+
+    func numberOfSections(in tableView: UITableView) -> Int {
+        return priorities.count
+    }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        let priority = priorities[section]
+        let title: String
+        switch priority {
+        case 3:
+            title = "Приоритет: высокий"
+        case 2:
+            title = "Приоритет: средний"
+        default:
+            title = "Приоритет: низкий"
+        }
+        return tasks.contains { $0.priority == priority } ? title : nil
     }
 
     func tableView(_ tableView: UITableView,
@@ -75,9 +104,37 @@ extension TasksListViewController: UITableViewDataSource {
         ) as? TaskCell else {
             return UITableViewCell()
         }
-        cell.configure(with: tasks[indexPath.row])
+        let task = taskForIndexPath(indexPath)
+        cell.configure(with: task)
+        cell.onToggleDone = { [weak self] in
+            self?.toggleDone(task: task)
+        }
         return cell
     }
 }
 
 extension TasksListViewController: UITableViewDelegate { }
+
+private extension TasksListViewController {
+    func taskForIndexPath(_ indexPath: IndexPath) -> Task {
+        let priority = priorities[indexPath.section]
+        let items = tasks.filter { $0.priority == priority }
+        return items[indexPath.row]
+    }
+
+    func toggleDone(task: Task) {
+        if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+            let updated = Task(
+                id: task.id,
+                title: task.title,
+                details: task.details,
+                priority: task.priority,
+                isFlagged: task.isFlagged,
+                dueDate: task.dueDate,
+                isDone: !task.isDone
+            )
+            tasks[index] = updated
+            tableView.reloadData()
+        }
+    }
+}

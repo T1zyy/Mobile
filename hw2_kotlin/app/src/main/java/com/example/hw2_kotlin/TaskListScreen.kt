@@ -1,3 +1,5 @@
+package com.example.hw2_kotlin
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,15 +29,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.hw2_kotlin.Task
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskListScreen(
     tasks: List<Task>,
-    onAddClick: () -> Unit
+    onAddClick: () -> Unit,
+    onToggleDone: (Long) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -61,8 +69,30 @@ fun TaskListScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                items(tasks) { task ->
-                    TaskCard(task = task)
+                val priorities = Priority.entries.sortedByDescending { it.level }
+                priorities.forEach { priority ->
+                    val tasksForPriority = tasks
+                        .filter { it.priority == priority }
+                        .sortedWith(
+                            compareBy<Task> { it.isDone }
+                                .thenBy { it.dueAtMillis ?: Long.MAX_VALUE }
+                        )
+
+                    if (tasksForPriority.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Приоритет: ${priorityLabel(priority)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                        items(tasksForPriority, key = { it.id }) { task ->
+                            TaskCard(
+                                task = task,
+                                onToggleDone = { onToggleDone(task.id) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -70,7 +100,10 @@ fun TaskListScreen(
 }
 
 @Composable
-fun TaskCard(task: Task) {
+fun TaskCard(
+    task: Task,
+    onToggleDone: () -> Unit
+) {
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -80,9 +113,16 @@ fun TaskCard(task: Task) {
         Column(modifier = Modifier.padding(16.dp)) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val titleStyle = if (task.isDone) {
+                    MaterialTheme.typography.titleMedium.merge(
+                        TextStyle(textDecoration = TextDecoration.LineThrough)
+                    )
+                } else {
+                    MaterialTheme.typography.titleMedium
+                }
                 Text(
                     text = task.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = titleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -90,6 +130,10 @@ fun TaskCard(task: Task) {
                 if (task.isFlagged) {
                     Text("❗️")
                 }
+                Checkbox(
+                    checked = task.isDone,
+                    onCheckedChange = { onToggleDone() }
+                )
             }
 
             if (task.description.isNotBlank()) {
@@ -99,6 +143,14 @@ fun TaskCard(task: Task) {
                     modifier = Modifier.padding(top = 4.dp),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (task.dueAtMillis != null) {
+                Text(
+                    text = "Срок: ${formatDueDate(task.dueAtMillis)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
 
@@ -122,4 +174,17 @@ fun TaskCard(task: Task) {
             }
         }
     }
+}
+
+private fun priorityLabel(priority: Priority): String {
+    return when (priority) {
+        Priority.LOW -> "Низкий"
+        Priority.MEDIUM -> "Средний"
+        Priority.HIGH -> "Высокий"
+    }
+}
+
+private fun formatDueDate(millis: Long): String {
+    val formatter = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+    return formatter.format(Date(millis))
 }
